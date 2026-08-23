@@ -757,6 +757,7 @@ public partial class HKDualScreen
     Transform dlgNameClone; Component[] dlgNameSrcTmps, dlgNameCloneTmps; Renderer[] dlgNameCloneRs;
     string[] dlgNameParts = new string[NAME_PARTS.Length];
     string dlgNameStr = "", dlgNameSeen = ""; float dlgRouteT; Vector3 dlgNameSrcLossy = Vector3.one;
+    float dlgNameFit = 1f;   // <1 only when a caption is wider than the panel
 
     static string TmpText(Component c)
     {
@@ -848,7 +849,7 @@ public partial class HKDualScreen
         if (dlgNameClone == null || dlgNameClone.parent == null) return;
         var ps = dlgNameClone.parent.lossyScale;
         if (Mathf.Abs(ps.x) < 1e-6f || Mathf.Abs(ps.y) < 1e-6f || Mathf.Abs(ps.z) < 1e-6f) return;
-        float k = Mathf.Clamp(cfg.compDlgNameScale, 0.3f, 2f);
+        float k = Mathf.Clamp(cfg.compDlgNameScale, 0.3f, 2f) * Mathf.Clamp(dlgNameFit, 0.3f, 1f);
         var want = new Vector3(dlgNameSrcLossy.x / ps.x, dlgNameSrcLossy.y / ps.y, dlgNameSrcLossy.z / ps.z) * k;
         if ((dlgNameClone.localScale - want).sqrMagnitude > 1e-8f) dlgNameClone.localScale = want;
     }
@@ -1184,14 +1185,21 @@ public partial class HKDualScreen
                     float nHalfW = nb.extents.x, nHalfH = nb.extents.y;
                     if (nHalfW < 1e-4f) { nHalfW = nameHalfW; nHalfH = nameH * 0.5f; }
                     float hw = promptCam.orthographicSize * aspect, hh = promptCam.orthographicSize;
-                    // fix(1.0.1e) [user: "the name is need to more top left"]: the frame is the ORNAMENTS,
-                    // which are narrower than the text, so aligning to it left the name indented. Line it up
-                    // with the text's own left edge, and sit it higher above the box. compDlgNameX/Y nudge it
-                    // from there (fractions of the half-view, hot-reloadable).
-                    float leftX = float.IsNaN(rectMinX) ? b.min.x : Mathf.Min(rectMinX, b.min.x);
-                    float nx = leftX + nHalfW + cfg.compDlgNameX * hw;
+                    // A name wider than the panel would be clipped whatever we do about position, so shrink
+                    // that one caption to fit (only ever downward — normal names are untouched).
+                    float budget = (hw * 2f) * 0.94f;
+                    dlgNameFit = (nHalfW * 2f > budget && nHalfW > 1e-4f) ? budget / (nHalfW * 2f) : 1f;
+                    if (dlgNameFit < 0.999f) { nHalfW *= dlgNameFit; nHalfH *= dlgNameFit; }
+                    // fix(1.0.2) [user: "when on, it need more left, also check if its can be left dynamic to
+                    // prevent long name cropped"]: the caption used to align to the dialogue TEXT's left edge,
+                    // which sits inset from the panel. Anchor its LEFT EDGE to a fixed margin from the panel
+                    // instead — further left, and inherently safe for long names: the start never moves, the
+                    // name grows rightward, so it cannot be pushed off the left however long it gets.
+                    // compDlgNameLeft is that margin (fraction of the half-view); compDlgNameX still nudges.
+                    float leftEdge = p.x - hw + cfg.compDlgNameLeft * hw;
+                    float nx = leftEdge + nHalfW + cfg.compDlgNameX * hw;
                     float ny = b.max.y + nHalfH + hh * 0.12f + cfg.compDlgNameY * hh;
-                    float minX = p.x - hw + nHalfW + hw * 0.04f, maxX = p.x + hw - nHalfW - hw * 0.04f;
+                    float minX = p.x - hw + nHalfW + hw * 0.02f, maxX = p.x + hw - nHalfW - hw * 0.02f;
                     float minY = p.y - hh + nHalfH + hh * 0.04f, maxY = p.y + hh - nHalfH - hh * 0.04f;
                     if (maxX > minX) nx = Mathf.Clamp(nx, minX, maxX);
                     if (maxY > minY) ny = Mathf.Clamp(ny, minY, maxY);

@@ -125,6 +125,7 @@ public class HKBoot : MonoBehaviour
     {
         obbPath = bootObbPath; obbDir = bootObbDir;
         HasGameData = bootDataOk;
+        HKUpdate.Begin(this);   // one background release check per session; result shows in the hub
         dataStatus = bootDataOk ? DescribeInstalledData() : bootWhy;
         // A camera of our own: scene 0 is empty, so without this the screen shows undefined
         // garbage from whatever was last in the framebuffer.
@@ -377,6 +378,21 @@ public class HKBoot : MonoBehaviour
         // Tweaks visibility checkbox (DEFAULT OFF). Placed HIGH and drawn bright in BOTH states —
         // the original grey "[  ]" row under Save Files read as a disabled button on the device
         // and the user could not find/select it. Same style as the other menu buttons.
+        // [HARDWARE] Dual screen as a launcher toggle, so it can be set BEFORE the game starts — same shape
+        // as the Mod menu row below. On a single-screen device it is shown but inert, which explains the
+        // port's premise instead of silently hiding it. Replaces the status line that used to sit at the
+        // bottom of the hub, where it clipped [user: "its cropped"].
+        bool dsHw = HKGameOptions.SecondScreenPresent;
+        bool dsOn = dsHw && HKGameOptions.Value == 1;
+        string dsTick = dsOn ? $"<color={GREEN}><b>[x]</b></color>" : "<color=#ffffff><b>[  ]</b></color>";
+        string dsState = dsHw ? (dsOn ? "ON" : "off, tap to enable") : "unavailable";
+        string dsWhy = dsHw ? "HUD, map and inventory on the bottom screen; OFF = everything on this display"
+                            : "no second screen detected on this device";
+        if (GUILayout.Button($"{dsTick}  Dual screen — {dsState}\n<color=#b8b8b4><size=19>          {dsWhy}</size></color>",
+                             okStyle, GUILayout.Height(88)) && dsHw)
+            HKGameOptions.SetValue(dsOn ? 0 : 1);
+        GUILayout.Space(12);
+
         bool twv = HKTweaks.MenuVisible;
         string twTick = twv ? $"<color={GREEN}><b>[x]</b></color>" : "<color=#ffffff><b>[  ]</b></color>";
         if (GUILayout.Button($"{twTick}  Mod menu — {(twv ? "ON" : "off, tap to enable")}\n<color=#b8b8b4><size=19>          gear on the bottom screen by the fps readout; OFF = fully vanilla</size></color>",
@@ -389,6 +405,8 @@ public class HKBoot : MonoBehaviour
         if (GUILayout.Button("Skins", okStyle, GUILayout.Height(88))) page = Page.Mods;
         GUILayout.Space(12);
         if (GUILayout.Button("Save Files", okStyle, GUILayout.Height(88))) page = Page.Saves;
+        GUILayout.Space(12);
+        DrawUpdateRow(okStyle, dimStyle);
 
         if (!HasGameData)
         {
@@ -450,6 +468,34 @@ public class HKBoot : MonoBehaviour
         if (GUILayout.Button("        Choose an .obb file", bStyle, GUILayout.Height(72)))
             HKProvision.PickExistingObb(this);
         GUILayout.EndScrollView();
+    }
+
+    // [UPDATE] Release check, in the shape Dusklight uses: checked once in the background when the hub
+    // opens, and an update offers the release PAGE rather than installing itself. Android does not allow an
+    // app to replace itself without the user confirming, and pulling ~900 MB unasked would be rude.
+    void DrawUpdateRow(GUIStyle okStyle, GUIStyle dimStyle)
+    {
+        switch (HKUpdate.Status)
+        {
+            case HKUpdate.State.Available:
+                if (GUILayout.Button($"Update available — <b>{HKUpdate.LatestTag}</b>\n"
+                                   + $"<color=#b8b8b4><size=19>          you have {Application.version}; tap to open the release page</size></color>",
+                                     okStyle, GUILayout.Height(88)))
+                    HKUpdate.OpenReleasePage();
+                break;
+
+            case HKUpdate.State.Checking:
+                GUILayout.Label("<color=#b8b8b4>Checking for updates…</color>", dimStyle);
+                break;
+
+            default:   // UpToDate / Failed / Idle — quiet, with a manual re-check
+                GUILayout.BeginHorizontal();
+                GUILayout.Label($"<color=#8d8d8a>{(string.IsNullOrEmpty(HKUpdate.Message) ? "Version " + Application.version : HKUpdate.Message)}</color>", dimStyle);
+                if (GUILayout.Button("Check", okStyle, GUILayout.Height(52), GUILayout.Width(150f)))
+                    HKUpdate.Begin(this, true);
+                GUILayout.EndHorizontal();
+                break;
+        }
     }
 
     void DrawSaves()

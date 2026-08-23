@@ -60,6 +60,9 @@ public static class HKBuild
         // for human-visible versions; HKBoot also adopts a stray main.*.obb as a safety net.
         PlayerSettings.Android.bundleVersionCode = 1;
         PlayerSettings.bundleVersion = Environment.GetEnvironmentVariable("HK_VERSION") ?? PlayerSettings.bundleVersion;
+        // The hub's release check needs INTERNET. Unity's "Auto" detection can miss it under IL2CPP
+        // stripping, and a missing permission fails at runtime rather than at build time, so force it.
+        PlayerSettings.Android.forceInternetPermission = true;
         PlayerSettings.Android.optimizedFramePacing = true;
         PlayerSettings.Android.minSdkVersion = AndroidSdkVersions.AndroidApiLevel26;
         // fix(1.0.0): PIN targetSdk to 32. On "Auto" Unity picks the newest installed API (36), and

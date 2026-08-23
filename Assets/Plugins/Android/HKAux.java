@@ -85,6 +85,28 @@ public class HKAux {
         } catch (Throwable t) {}
     }
 
+    // Side-effect-free probe: does this device actually have a second screen to present on?
+    // Same selection rule as start() — a PRESENTATION display first, then any non-default display
+    // (a Thor's bottom panel reports the former, Cuttlefish's second built-in display the latter) —
+    // but it creates nothing. The launcher uses this to switch the dual-screen setting off on a
+    // single-screen device, so the port behaves like a normal Android game there.
+    public static boolean hasSecondary(final Activity act) {
+        try {
+            DisplayManager dm = (DisplayManager) act.getSystemService(Context.DISPLAY_SERVICE);
+            Display[] ds = dm.getDisplays(DisplayManager.DISPLAY_CATEGORY_PRESENTATION);
+            if (ds != null && ds.length > 0) return true;
+            Display[] all = dm.getDisplays();
+            if (all != null) {
+                for (Display d : all) {
+                    if (d.getDisplayId() != Display.DEFAULT_DISPLAY) return true;
+                }
+            }
+        } catch (Throwable t) {
+            android.util.Log.i("HKAux", "hasSecondary failed: " + t);
+        }
+        return false;
+    }
+
     public static boolean start(final Activity act, final boolean useGpu) {
         try {
             DisplayManager dm = (DisplayManager) act.getSystemService(Context.DISPLAY_SERVICE);

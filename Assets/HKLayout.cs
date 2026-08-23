@@ -50,6 +50,7 @@ class HKLayout
     public float compDlgScale = 1.28f;    // fix(1.0.1c) [user]: ceiling only — CenterDialogue zooms to this at most, then clamps to what still FITS
     public float compDlgWidth = 0.75f;   // fix(1.0.1c) [user: "increase font size more"]: narrow HK's text wrap so the fit-clamp can zoom further (this is what makes the glyphs bigger)
     public float compDlgHeight = 1.3f;   // fix(1.0.1c) [user: "increase dialog box height"]: taller text block so the narrower wrap does not cost extra page turns
+    public float compDlgNameLeft = 0.045f;  // fix(1.0.2) [user]: the caption's LEFT EDGE, as a fraction of the half-view from the panel's left edge — fixed anchor, so long names grow rightward and never crop
     public float compDlgNameX = 0.0f;    // nudge the speaker-name label left(-)/right(+), as a fraction of the half-view
     public float compDlgNameY = 0.0f;    // nudge it down(-)/up(+)
     public int compTutFit = 1;           // fix(1.0.1f) [user]: 1 = fit tutorial/prompt overlays to the bottom panel (they are authored for the main screen and land small + low)

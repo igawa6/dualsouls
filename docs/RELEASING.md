@@ -282,6 +282,12 @@ Run through this before attaching anything. Every line is here because it went w
       the built APK itself:
       `unzip -p <apk> assets/bin/Data/Managed/Metadata/global-metadata.dat | strings -a | grep -c <target sha>`
       (must be 1). A stale manifest shipped silently in 0.1.168–0.1.180 and broke every new install.
+- [ ] The patch is **cross-store**: `manifest-gog.json` reads `"stores": ["gog","steam"]` and lists
+      **1759** install files, not 1761. mkpatch must be run with `--common-with hkscan-steam.json`.
+      Without it the validation list is built from the GOG scan alone and demands two GOG-only plugins
+      (`Plugins/x86_64/Galaxy64.dll`, `GalaxyCSharpGlue.dll`); every Steam player is then told "this
+      patch is for the GOG version" and cannot get past the folder step. That shipped in v1.0.2.
+      Check: `python3 -c "import json;m=json.load(open('manifest-gog.json'));print(m['stores'],len(m['install']))"`
 - [ ] `targetSdk=32` and, on a fresh install, `READ_EXTERNAL_STORAGE granted=true [USER_SET]`.
 - [ ] OBB md5 matches the release it pairs with — otherwise this is a data-rebuild release and needs
       a new patch, new manifest and a loud note.

@@ -23,7 +23,7 @@ git diff --stat             # how much moved in each file
 
 ```bash
 git add -A
-git commit -m "1.0.2 — dialogue sizing, speaker names, map markers, ASTC 4x4 textures"
+git commit -m "1.0.3 — cross-store patch fix, in-game Mods menu, launcher options"
 ```
 
 Git refuses to commit without an identity. If it complains, set it once:
@@ -76,14 +76,22 @@ git remote set-url origin git@github.com:igawa6/dualsouls.git
 The APK and patch are deliberately **not** in the repo — they are release assets.
 
 ```bash
-gh release create v1.0.2 \
-  <release-dir>/dualsouls-v1.0.2-thor-arm64.apk \
+gh release create v1.0.3 \
+  <release-dir>/dualsouls-v1.0.3-thor-arm64.apk \
   <release-dir>/hk-android-gog.xdelta \
   <release-dir>/manifest-gog.json \
-  --title "v1.0.2" --notes-file docs/RELEASE-NOTES-v1.0.2.md
+  --title "v1.0.3" --notes-file docs/RELEASE-NOTES-v1.0.3.md
 ```
 
 No `gh`? Upload the same three files by hand at
-`https://github.com/igawa6/dualsouls/releases/new`, tag `v1.0.2`, and paste the notes.
+`https://github.com/igawa6/dualsouls/releases/new`, tag `v1.0.3`, and paste the notes.
 
 The `.xdelta` is ~881 MB, under GitHub's 2 GB per-asset limit.
+
+**v1.0.3 note:** its patch is byte-identical to v1.0.2's — only the APK's baked manifest changed, to
+accept Steam copies as well as GOG. Upload it anyway, so the release is complete on its own. Confirm
+the two match before you do:
+
+```bash
+cmp <release-dir>/hk-android-gog.xdelta <older-release-dir>/hk-android-gog.xdelta && echo identical
+```

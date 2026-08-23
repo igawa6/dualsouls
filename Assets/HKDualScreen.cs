@@ -56,7 +56,7 @@ public partial class HKDualScreen : MonoBehaviour
     Transform dreamLoreT;                                       // cached tk2dCamera/Audio/Dream Dialogue (focus-tablet lore)
 
     Transform dlgBoxT; PlayMakerFSM dlgBoxFsm; bool loreDialogueOpen;   // B4/B5: DialogueManager/DialogueBox ("Box Open" FSM) -> route to bottom + hide companion while reading a lore tablet
-    Transform dlgNameT; int dlgNameOrigLayer = -1; Vector3 dlgNameOrigPos; bool dlgNameRouted; float dlgNameHoldT = -1f; float dlgBoxDownT = -1f;   // fix#4(157-fb): the SPEAKER NAME plate follows the box to the bottom
+    Transform dlgNameT; int dlgNameOrigLayer = -1; Vector3 dlgNameOrigLocal; bool dlgNameRouted; float dlgNameHoldT = -1f; float dlgBoxDownT = -1f;   // fix#4(157-fb): the SPEAKER NAME plate follows the box to the bottom
     public static bool GameInventoryOpen;               // B8: true while HK's own (top-screen) inventory is open
     int lastSkinStamp;                                  // fix#6(161-fb): rebuild companion clones when skins change
     bool creditNow;                                     // fix#3(157-fb): attribution overlays the live companion
@@ -101,7 +101,7 @@ public partial class HKDualScreen : MonoBehaviour
         bool isTut = go.layer == UI_LAYER && (NameHas(nm, "tutorial") || NameHas(nm, "focus_prompt"));
         if (isCredit || isTut)
         {
-            SetLayerRecursive(t, layer);
+            RouteToLayer(t, layer);
             // target the actual credit TEXT (not "tutorial_credits_blank") for centering
             if (isCredit && !NameHas(nm, "blank")) creditT = t;
             if (isTut && !tutRoots.Contains(t)) tutRoots.Add(t);   // track -> hide companion while this tutorial actually draws on the bottom
@@ -157,7 +157,7 @@ public partial class HKDualScreen : MonoBehaviour
                 var root = kv.Key;
                 if (root == null) continue;
                 root.position = kv.Value + new Vector3(cfg.healOffX, cfg.healOffY, 0f);
-                if (root.gameObject.layer != tutLayer) SetLayerRecursive(root, tutLayer);
+                if (root.gameObject.layer != tutLayer) RouteToLayer(root, tutLayer);
             }
         }
         // Catch a NEW clone only every 6th frame: GameObject.Find walks all active scene objects and
@@ -185,7 +185,7 @@ public partial class HKDualScreen : MonoBehaviour
         }
         healBase[t] = t.position;
         if (cfg.healScale != 1f) t.localScale *= cfg.healScale;
-        SetLayerRecursive(t, tutLayer);
+        RouteToLayer(t, tutLayer);
         Dbg($"HKDS heal-fx base=({t.position.x:F1},{t.position.y:F1})");
     }
 
@@ -204,7 +204,7 @@ public partial class HKDualScreen : MonoBehaviour
         if (tk2dCamT == null) return;
         if (dreamLoreT == null) dreamLoreT = tk2dCamT.Find("Audio/Dream Dialogue");   // finds it even while inactive
         if (dreamLoreT != null && dreamLoreT.gameObject.layer != tutLayer)
-            SetLayerRecursive(dreamLoreT, tutLayer);
+            RouteToLayer(dreamLoreT, tutLayer);
     }
 
     // ---- stone lore tablets / NPC dialogue -> bottom + hide companion (B4/B5) -------------------
@@ -245,7 +245,7 @@ public partial class HKDualScreen : MonoBehaviour
         else dlgBoxDownT = -1f;
         if (up)
         {
-            if (dlgBoxT.gameObject.layer != tutLayer) SetLayerRecursive(dlgBoxT, tutLayer);   // render on the bottom
+            if (dlgBoxT.gameObject.layer != tutLayer) RouteToLayer(dlgBoxT, tutLayer);   // render on the bottom
             loreDialogueOpen = true;
             // fix#2(160-fb): the SPEAKER NAME is HK's "Title Small" card (Main/Sub/Super TMPs) under
             // HudCamera — NOT a DialogueManager child, which is why the earlier sibling search missed
@@ -257,7 +257,11 @@ public partial class HKDualScreen : MonoBehaviour
                 if (dlgNameT != null) { dlgNameSrcTmps = null; dlgTitleFsm = null; dlgTitleFsmSearched = false; }
             if (dlgNameT != null && !dlgNameRouted)
             {
-                dlgNameOrigLayer = dlgNameT.gameObject.layer; dlgNameOrigPos = dlgNameT.position; dlgNameHoldT = -1f;
+                // fix(1.0.2) [user: "the dialog char name is not top left now slightly right"]: this used to
+                // save and restore the WORLD position, but the card lives under HudCamera and HK places it in
+                // LOCAL space (its FSM's SetPosition actions are all space=Self). A world position captured at
+                // one moment is wrong as soon as the camera moves, so the card came back slightly off. Local.
+                dlgNameOrigLayer = dlgNameT.gameObject.layer; dlgNameOrigLocal = dlgNameT.localPosition; dlgNameHoldT = -1f;
                 dlgNameSeen = NameCardText(); dlgRouteT = Time.unscaledTime;   // what the card held BEFORE this conversation
                 ZeroNameCard();   // never let the previous speaker's name flash through
                 SetLayerRecursive(dlgNameT, tutLayer); dlgNameRouted = true;
@@ -280,7 +284,7 @@ public partial class HKDualScreen : MonoBehaviour
             if (NameCardAlpha() <= 0.02f || Time.unscaledTime - dlgNameHoldT > 3f)
             {
                 SetLayerRecursive(dlgNameT, dlgNameOrigLayer >= 0 ? dlgNameOrigLayer : 5);
-                dlgNameT.position = dlgNameOrigPos; dlgNameRouted = false; dlgNameHoldT = -1f;
+                dlgNameT.localPosition = dlgNameOrigLocal; dlgNameRouted = false; dlgNameHoldT = -1f;
             }
         }
         if (cfg.debug == 1 && up && (Time.frameCount % 45) == 0) Dbg("HKDS lore/dialogue BOX UP -> bottom + hide companion");
@@ -473,6 +477,8 @@ public partial class HKDualScreen : MonoBehaviour
     {
         LoadConfig(false);
         HKTweaks.Tick(cfg.debug == 1);   // native gameplay tweaks (master/menu-gated; reverts to vanilla when off)
+        HKGameOptions.Tick(cfg, cfg.debug == 1);   // our rows inside HK's own Options -> Game screen
+        HKModsMenu.Tick(cfg.debug == 1);           // MODS entry on HK's Options screen
         HKMods.Tick(cfg.modsEnabled == 1 && !HKTweaks.SkinsSuppressed, cfg.debug == 1, cfg.debug == 1 ? cfg.modsSelfTestN : 0);   // skin engine; VANILLA MODE suppresses it via HKTweaks
         SyncDumpHook();   // B1: RT->PNG dump hook only while compDumpRT=1
         // A touch tab-select (tab.tap) overrides cfg.compTab indefinitely; if the config tab actually
@@ -513,8 +519,18 @@ public partial class HKDualScreen : MonoBehaviour
         if (gc != null && gc.hudCamera != null)
         {
             var src = gc.hudCamera;
-            RelayerHud(gc, overlay);   // M : HK's HUD subtree -> bottom (hudLayer) or back to the top (overlay)
-            MainGameHooks(gc);         // M : tutorial/flash/heal/lore routing (RouteLoreDialogue sets loreDialogueOpen)
+            // fix(1.0.2): with dual-screen OFF, hand everything back to the top screen instead of leaving it
+            // stranded on a private layer no enabled camera renders. The non-routing hooks still run — the
+            // lifeblood-flash softener and the dreamgate tilemap repair are main-screen fixes, not bottom ones.
+            bool dsOff = cfg.dualScreen == 0;
+            RelayerHud(gc, overlay || dsOff);   // M : HK's HUD subtree -> bottom (hudLayer) or back to the top
+            if (dsOff)
+            {
+                if (routedLayers.Count > 0) { RestoreRoutedLayers(); RestoreNameCard(); Dbg("HKDS dual-screen OFF -> routed objects returned to the main screen"); }
+                SoftenLifebloodFlash();
+                FixWipedTilemap();
+            }
+            else MainGameHooks(gc);   // M : tutorial/flash/heal/lore routing (RouteLoreDialogue sets loreDialogueOpen)
             // Popup gate, computed ONCE per frame after the routing hooks: a dialogue box, a tutorial prompt or
             // the attribution card drawing on the bottom hides the companion AND (compPopupBlack) blanks the HUD
             // mirror + backdrop, so the popup reads on clean black.
@@ -662,6 +678,23 @@ public partial class HKDualScreen : MonoBehaviour
     // [M] Per-frame main-game hooks, in this order: tutorial scan, lifeblood-flash soften, heal-particle /
     // dream-lore / lore-dialogue routing to the bottom (RouteLoreDialogue sets loreDialogueOpen). The backdrop
     // capture runs from Tick AFTER these, so its popup gate sees this frame's routing result.
+    // The speaker-name card is not just re-layered, it is repositioned too, and our stand-in label lives on
+    // the dialogue box — so it needs handing back explicitly, not just via the layer map.
+    void RestoreNameCard()
+    {
+        try
+        {
+            if (dlgNameRouted && dlgNameT != null)
+            {
+                SetLayerRecursive(dlgNameT, dlgNameOrigLayer >= 0 ? dlgNameOrigLayer : UI_LAYER);
+                dlgNameT.localPosition = dlgNameOrigLocal;
+            }
+            SetNameClone(false); dlgNameStr = "";
+        }
+        catch { }
+        dlgNameRouted = false; dlgNameHoldT = -1f; dlgNameOrigLayer = -1; loreDialogueOpen = false;
+    }
+
     void MainGameHooks(GameCameras gc)
     {
         if ((scanTick++ % 30) == 0) ScanTutorials(tutLayer);

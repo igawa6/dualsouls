@@ -74,6 +74,28 @@ public partial class HKDualScreen
     }
     static void SetTmpColor(Component c, Color col) { if (c == null) return; try { TmpProp(c, "color")?.SetValue(c, col, null); } catch { } }
 
+    // fix(1.0.2) [user: "explore deep all that been moved to bottom screen and should be back to main
+    // screen if the settings is off"]: routing a game object to our private layers makes it visible ONLY to
+    // the bottom cameras, because StripPrivateLayers removes those layers from every other camera. So simply
+    // disabling the bottom cameras when dual-screen is off does not hand anything back to the top — it makes
+    // it disappear. Remember each object's ORIGINAL layer the first time we move it, so it can be put back.
+    readonly Dictionary<Transform, int> routedLayers = new Dictionary<Transform, int>();
+
+    void RouteToLayer(Transform t, int layer)
+    {
+        if (t == null) return;
+        if (!routedLayers.ContainsKey(t)) routedLayers[t] = t.gameObject.layer;
+        SetLayerRecursive(t, layer);
+    }
+
+    // Put every routed game object back where HK had it. Called when dual-screen is switched off.
+    void RestoreRoutedLayers()
+    {
+        foreach (var kv in routedLayers)
+            if (kv.Key != null) SetLayerRecursive(kv.Key, kv.Value);
+        routedLayers.Clear();
+    }
+
     // Recursive find-by-name (includes inactive children) for reaching inventory ornaments.
     static Transform FindDeep(Transform root, string name)
     {
